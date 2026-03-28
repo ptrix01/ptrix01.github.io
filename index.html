@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Safari 18.x Fix — Mac Pro 4,1 / 5,1 with OCLP</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #f7f5f2;
+    --surface: #ffffff;
+    --surface2: #f0ede8;
+    --border: #d8d3cb;
+    --border-light: #e8e4de;
+    --accent: #b8530a;
+    --accent2: #1a5fa8;
+    --accent3: #2a7a3b;
+    --danger: #c0392b;
+    --text: #1a1714;
+    --text-muted: #4a4540;
+    --text-dim: #8a8078;
+    --mono: 'IBM Plex Mono', monospace;
+    --serif: 'Lora', serif;
+    --sans: 'Source Sans 3', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 400;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    padding: 48px 0 40px;
+    position: relative;
+  }
+
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent2) 100%);
+  }
+
+  .header-inner {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(184,83,10,0.08);
+    border: 1px solid rgba(184,83,10,0.2);
+    padding: 4px 12px;
+    border-radius: 2px;
+    display: inline-block;
+    margin-bottom: 18px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(28px, 4.5vw, 46px);
+    line-height: 1.2;
+    color: var(--text);
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  h1 em { color: var(--accent); font-style: italic; }
+
+  .subtitle {
+    font-size: 16px;
+    color: var(--text-muted);
+    max-width: 640px;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+
+  .attribution {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    line-height: 1.6;
+  }
+
+  .attribution span { color: var(--text-muted); }
+
+  .meta-row { display: flex; gap: 20px; flex-wrap: wrap; }
+
+  .meta-item {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .meta-item span { color: var(--text-muted); font-weight: 600; }
+
+  .content {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 56px 40px 80px;
+  }
+
+  .root-cause {
+    background: #fff8f6;
+    border: 1px solid #e8c5bc;
+    border-left: 4px solid var(--danger);
+    border-radius: 4px;
+    padding: 26px 30px;
+    margin-bottom: 28px;
+  }
+
+  .root-cause-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--danger);
+    margin-bottom: 10px;
+  }
+
+  .root-cause h2 {
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+
+  .root-cause p {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .root-cause p + p { margin-top: 10px; }
+
+  .section { margin-bottom: 50px; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 26px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--border-light);
+  }
+
+  .section-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(184,83,10,0.08);
+    border: 1px solid rgba(184,83,10,0.18);
+    width: 30px;
+    height: 30px;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .step {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 22px;
+    position: relative;
+  }
+
+  .step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 14px; top: 32px; bottom: -22px;
+    width: 1px;
+    background: var(--border-light);
+  }
+
+  .step-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-body { flex: 1; padding-top: 3px; }
+
+  .step-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .step-desc {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    margin-bottom: 10px;
+  }
+
+  .code-block {
+    background: #f0ede8;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: 3px;
+    padding: 13px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #1a3a5c;
+    line-height: 1.6;
+    overflow-x: auto;
+    margin: 10px 0;
+    white-space: pre;
+  }
+
+  .code-inline {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 2px;
+    color: var(--accent2);
+  }
+
+  .callout {
+    border-radius: 3px;
+    padding: 14px 18px;
+    margin: 14px 0;
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+
+  .callout-warn {
+    background: #fef9ec;
+    border: 1px solid #e8d48a;
+    border-left: 3px solid #c49a00;
+    color: #5c4800;
+  }
+
+  .callout-info {
+    background: #f0f6ff;
+    border: 1px solid #b8d0f0;
+    border-left: 3px solid var(--accent2);
+    color: #1a3a6a;
+  }
+
+  .callout-success {
+    background: #f0faf2;
+    border: 1px solid #a8ddb5;
+    border-left: 3px solid var(--accent3);
+    color: #1a4a25;
+  }
+
+  .callout-disclaimer {
+    background: #f8f8f8;
+    border: 1px solid #d0d0d0;
+    border-left: 3px solid #999;
+    color: #505050;
+  }
+
+  .callout-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    opacity: 0.75;
+  }
+
+  .pitfall-list, .rec-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pitfall-list li {
+    background: #fff8f6;
+    border: 1px solid #e8c5bc;
+    border-left: 3px solid var(--danger);
+    padding: 13px 16px;
+    border-radius: 3px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.65;
+  }
+
+  .pitfall-list li strong {
+    color: var(--text);
+    font-weight: 600;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .rec-list li {
+    background: #f0f6ff;
+    border: 1px solid #b8d0f0;
+    border-left: 3px solid var(--accent2);
+    padding: 13px 16px;
+    border-radius: 3px;
+    font-size: 13.5px;
+    color: #1a3a6a;
+    line-height: 1.65;
+  }
+
+  .rec-list li strong {
+    color: #0d2040;
+    font-weight: 600;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 44px 0;
+  }
+
+  .verify-block {
+    background: #f0faf2;
+    border: 1px solid #a8ddb5;
+    border-radius: 4px;
+    padding: 20px 24px;
+    margin-top: 8px;
+  }
+
+  .verify-block h4 {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent3);
+    margin-bottom: 10px;
+  }
+
+  .footer {
+    background: var(--surface);
+    border-top: 2px solid var(--border);
+    padding: 28px 40px;
+    text-align: center;
+  }
+
+  .footer p {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .footer p + p { margin-top: 5px; }
+  .footer a { color: var(--accent2); text-decoration: none; }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    .header-inner, .content { padding-left: 20px; padding-right: 20px; }
+    .footer { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="tag">Community Fix Guide</div>
+    <h1>Fixing <em>Safari 18.x</em> on Mac Pro 4,1 / 5,1<br>Running macOS Ventura via OCLP</h1>
+    <p class="subtitle">A step-by-step guide to resolving Safari webpage loading failures caused by AVX instruction incompatibility on pre-Sandy Bridge Intel Xeon processors. Applies to native Mac Pro 5,1 systems and Mac Pro 4,1 systems running 5,1 firmware.</p>
+    <p class="attribution">
+      Authored by: <span>ptrix</span> &nbsp;·&nbsp;
+      Researched &amp; verified: <span>March 2026</span> &nbsp;·&nbsp;
+      Diagnostic assistance: <span>Claude.ai (Anthropic)</span>
+    </p>
+    <div class="meta-row">
+      <div class="meta-item">Hardware: <span>Mac Pro 4,1 / 5,1</span></div>
+      <div class="meta-item">OS: <span>macOS Ventura 13.x via OCLP</span></div>
+      <div class="meta-item">Safari: <span>18.x (18.2 and later)</span></div>
+      <div class="meta-item">OCLP: <span>2.4.1</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="content">
+
+  <div class="callout callout-disclaimer" style="margin-bottom:28px;">
+    <div class="callout-label">Disclaimer — At Your Own Risk</div>
+    This guide was developed through direct diagnostic work on a specific Mac Pro 4,1 (running 5,1 firmware) / 5,1 system, with assistance from Claude.ai (Anthropic). While the fix described here is confirmed working on that configuration, no guarantees can be made that results will be identical on every system. Any modifications made to your system — including EFI, kext, and LaunchDaemon changes — are made entirely at your own risk. This is not an official solution from Dortania or Apple, and has not undergone broad community testing. Always maintain a current backup before proceeding. Users are encouraged to share their results with the wider community to help validate and improve this fix.
+  </div>
+
+  <div class="root-cause">
+    <div class="root-cause-label">Root Cause</div>
+    <h2>Safari 18.2+ Requires AVX CPU Instructions Not Present on Mac Pro 4,1 / 5,1 Processors</h2>
+    <p>Beginning with Safari 18.2, Apple's JavaScriptCore JIT compiler began emitting AVX (Advanced Vector Extensions) CPU instructions. Mac Pro 4,1 and 5,1 systems — including 4,1 models running the popular 5,1 firmware upgrade — are equipped with Intel Westmere-generation Xeon processors, which predate the Sandy Bridge architecture that introduced AVX support. When Safari's WebContent process attempts to execute JIT-compiled JavaScript, the CPU encounters an illegal instruction (<code class="code-inline">SIGILL / EXC_BAD_INSTRUCTION</code>), crashing the WebContent process repeatedly and producing the "a problem repeatedly occurred" error on every page load.</p>
+    <p>Firefox and other non-WebKit browsers are unaffected because they use independent JavaScript engines (SpiderMonkey, V8) that do not have this AVX dependency. The issue is strictly a CPU instruction incompatibility — it is not related to GPU, networking, or OCLP root patches.</p>
+  </div>
+
+  <div class="callout callout-warn" style="margin-bottom:28px;">
+    <div class="callout-label">Important Note Regarding OCLP 2.4.1</div>
+    OCLP version 2.4.1 bundles RestrictEvents version 1.1.5, which does not include the JavaScriptCore patch required to resolve this issue. The fix was only committed to RestrictEvents in a post-release nightly build (version 1.1.7, March 19 2026 commit). Users must manually install this nightly build and add the appropriate boot argument — OCLP 2.4.1 does not handle this automatically.
+  </div>
+
+  <hr class="divider">
+
+  <!-- 01 Prerequisites -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div class="section-title">Prerequisites &amp; Before You Begin</div>
+    </div>
+
+    <div class="callout callout-info">
+      <div class="callout-label">Before Starting</div>
+      Use Firefox or Brave to download files during this procedure — Safari is not functional. Ensure you have administrator access to your Mac. A recent Time Machine backup is strongly recommended before making any EFI changes.
+    </div>
+
+    <p style="font-size:14px;color:var(--text-muted);margin-top:16px;margin-bottom:10px;">
+      This guide applies to Mac Pro 4,1 and 5,1 systems — including 4,1 models that have been upgraded to 5,1 firmware, which is a common and widely-used modification that makes the two models functionally identical for the purposes of this fix. The guide assumes your system is running macOS Ventura via OCLP 2.4.1 with Safari 18.x installed and failing to load web pages.
+    </p>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:14px;">The fix requires two components working together:</p>
+
+    <ul style="margin:10px 0 20px;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px;">
+      <li style="background:var(--surface);border:1px solid var(--border);padding:11px 16px;border-radius:3px;font-size:13.5px;color:var(--text-muted);">
+        <strong style="color:var(--text);">① RestrictEvents 1.1.7 nightly</strong> — patches JavaScriptCore at the kernel level to handle pre-AVX CPUs
+      </li>
+      <li style="background:var(--surface);border:1px solid var(--border);padding:11px 16px;border-radius:3px;font-size:13.5px;color:var(--text-muted);">
+        <strong style="color:var(--text);">② JIT Disable LaunchDaemon</strong> — provides a second layer of protection by disabling JIT compilation at the process level
+      </li>
+    </ul>
+
+    <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:6px;">Updating Safari to 18.x on Ventura</p>
+    <p style="font-size:14px;color:var(--text-muted);line-height:1.65;">Safari 18.x can be installed via <strong style="color:var(--text);">System Preferences → Software Update</strong>, or via a trusted standalone installer from Apple or reputable Mac community resources. Either method produces the same result. Note that standalone installers update the Safari app bundle but rely on the system's existing WebKit frameworks — always re-run OCLP Post-Install Root Patches after any Safari or macOS update.</p>
+  </div>
+
+  <!-- 02 RestrictEvents -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">02</div>
+      <div class="section-title">Install RestrictEvents 1.1.7</div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">1</div>
+      <div class="step-body">
+        <div class="step-title">Download the RestrictEvents 1.1.7 nightly build</div>
+        <div class="step-desc">In Firefox or Brave, navigate to the RestrictEvents GitHub Actions page. A free GitHub account login is required to download artifacts.</div>
+        <div class="code-block">https://github.com/acidanthera/RestrictEvents/actions</div>
+        <div class="step-desc">Find the workflow run titled <strong>"Add JavaScriptCore patches for pre-AVX CPUs"</strong> (dated March 19, 2026) with a green checkmark. Click it, scroll to the Artifacts section at the bottom, and download the <strong>RELEASE</strong> zip (not DEBUG). Extract it to get <code class="code-inline">RestrictEvents.kext</code>.</div>
+        <div class="callout callout-info">
+          <div class="callout-label">Alternative Download</div>
+          If you do not have a GitHub account, try the Dortania builds mirror:<br>
+          <code class="code-inline">https://dortania.github.io/builds/?product=RestrictEvents&amp;viewall=true</code><br>
+          Download the most recent build dated after July 2025.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">2</div>
+      <div class="step-body">
+        <div class="step-title">Mount your EFI partition</div>
+        <div class="step-desc">Open Terminal and run:</div>
+        <div class="code-block">sudo diskutil mount disk0s1</div>
+        <div class="step-desc">Your EFI partition will mount at <code class="code-inline">/Volumes/EFI</code>. If your boot drive is not disk0, use <code class="code-inline">diskutil list</code> to identify the correct identifier first.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">3</div>
+      <div class="step-body">
+        <div class="step-title">Replace the existing RestrictEvents kext</div>
+        <div class="step-desc">Run these commands in Terminal:</div>
+        <div class="code-block">sudo rm -rf /Volumes/EFI/EFI/OC/Kexts/RestrictEvents.kext
+sudo cp -r ~/Downloads/RestrictEvents.kext /Volumes/EFI/EFI/OC/Kexts/</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">4</div>
+      <div class="step-body">
+        <div class="step-title">Verify the correct version is in place</div>
+        <div class="code-block">defaults read /Volumes/EFI/EFI/OC/Kexts/RestrictEvents.kext/Contents/Info.plist CFBundleVersion</div>
+        <div class="step-desc">Should return <code class="code-inline">1.1.7</code>. If it returns anything else, the correct file was not copied — repeat step 3.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 config.plist -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div class="section-title">Edit config.plist Boot Arguments</div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">1</div>
+      <div class="step-body">
+        <div class="step-title">Open config.plist in TextEdit</div>
+        <div class="step-desc">In Finder, press <code class="code-inline">Cmd+Shift+G</code> and navigate to:</div>
+        <div class="code-block">/Volumes/EFI/EFI/OC/</div>
+        <div class="step-desc">Right-click <code class="code-inline">config.plist</code> → Open With → TextEdit. Immediately switch to plain text mode via Format → Make Plain Text.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">2</div>
+      <div class="step-body">
+        <div class="step-title">Find the boot-args entry</div>
+        <div class="step-desc">Press <code class="code-inline">Cmd+F</code> and search for <code class="code-inline">boot-args</code>. Locate the <code class="code-inline">&lt;string&gt;...&lt;/string&gt;</code> line holding your boot arguments. A default OCLP 2.4.1 installation does not include any revpatch entry — your string will look similar to:</div>
+        <div class="code-block">keepsyms=1 debug=0x100 -lilubetaall -btlfxallowanyaddr ipc_control_port_options=0 -nokcmismatchpanic</div>
+        <div class="step-desc">The exact arguments in your string may differ — that is normal.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">3</div>
+      <div class="step-body">
+        <div class="step-title">Add revpatch=sbvmm,jsc to your boot-args</div>
+        <div class="step-desc">Append <code class="code-inline">revpatch=sbvmm,jsc</code> to the end of your existing boot-args string, separated from the last argument by a single space. The <code class="code-inline">sbvmm</code> value is required by OCLP for macOS virtualisation compatibility, and <code class="code-inline">jsc</code> explicitly activates the JavaScriptCore patch in RestrictEvents. Your string should end up looking similar to:</div>
+        <div class="code-block">keepsyms=1 debug=0x100 -lilubetaall -btlfxallowanyaddr ipc_control_port_options=0 -nokcmismatchpanic revpatch=sbvmm,jsc</div>
+        <div class="callout callout-warn">
+          <div class="callout-label">Critical</div>
+          Do not remove or alter any existing arguments in your boot-args string — only add <code class="code-inline">revpatch=sbvmm,jsc</code> to the end. If your boot-args already contain an existing revpatch entry such as <code class="code-inline">revpatch=auto</code> or <code class="code-inline">revpatch=sbvmm</code>, replace that existing entry with <code class="code-inline">revpatch=sbvmm,jsc</code> rather than adding a second one. Two revpatch entries will cause conflicts.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">4</div>
+      <div class="step-body">
+        <div class="step-title">Save and unmount</div>
+        <div class="step-desc">Press <code class="code-inline">Cmd+S</code> to save, close TextEdit, then unmount the EFI partition:</div>
+        <div class="code-block">sudo diskutil unmount disk0s1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 LaunchDaemon -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">04</div>
+      <div class="section-title">Install the JIT Disable LaunchDaemon</div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">1</div>
+      <div class="step-body">
+        <div class="step-title">Create the plist file in TextEdit</div>
+        <div class="step-desc">Open TextEdit, switch to plain text mode (Format → Make Plain Text), and paste the following content exactly:</div>
+        <div class="code-block">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1.0"&gt;
+&lt;dict&gt;
+  &lt;key&gt;Label&lt;/key&gt;
+  &lt;string&gt;com.user.jsc-nojit&lt;/string&gt;
+  &lt;key&gt;ProgramArguments&lt;/key&gt;
+  &lt;array&gt;
+    &lt;string&gt;/bin/sh&lt;/string&gt;
+    &lt;string&gt;-c&lt;/string&gt;
+    &lt;string&gt;launchctl setenv JSC_useJIT false; launchctl setenv __XPC_JSC_useJIT false&lt;/string&gt;
+  &lt;/array&gt;
+  &lt;key&gt;RunAtLoad&lt;/key&gt;
+  &lt;true/&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">2</div>
+      <div class="step-body">
+        <div class="step-title">Save to Desktop</div>
+        <div class="step-desc">Press <code class="code-inline">Cmd+Shift+S</code> to Save As. Name the file exactly:</div>
+        <div class="code-block">com.user.jsc-nojit.plist</div>
+        <div class="step-desc">Save it to your Desktop in Plain Text format (not Rich Text).</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">3</div>
+      <div class="step-body">
+        <div class="step-title">Install and activate</div>
+        <div class="step-desc">Run this single Terminal command to move the file to the correct system location, set the correct permissions, and activate it immediately:</div>
+        <div class="code-block">sudo cp ~/Desktop/com.user.jsc-nojit.plist /Library/LaunchDaemons/ && sudo chmod 644 /Library/LaunchDaemons/com.user.jsc-nojit.plist && sudo chown root:wheel /Library/LaunchDaemons/com.user.jsc-nojit.plist && sudo launchctl load /Library/LaunchDaemons/com.user.jsc-nojit.plist</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 Verify -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">05</div>
+      <div class="section-title">Reboot and Verify</div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">1</div>
+      <div class="step-body">
+        <div class="step-title">Reboot your Mac</div>
+        <div class="step-desc">Reboot normally. Let the system finish loading completely before opening Safari.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">2</div>
+      <div class="step-body">
+        <div class="step-title">Confirm RestrictEvents 1.1.7 is loaded</div>
+        <div class="code-block">kextstat | grep -i restrict</div>
+        <div class="step-desc">Output should show <code class="code-inline">(1.1.7)</code> in the version field.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">3</div>
+      <div class="step-body">
+        <div class="step-title">Confirm JIT disable is active</div>
+        <div class="code-block">launchctl getenv JSC_useJIT</div>
+        <div class="step-desc">Should return <code class="code-inline">false</code>.</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-dot">4</div>
+      <div class="step-body">
+        <div class="step-title">Test Safari</div>
+        <div class="step-desc">Open Safari and attempt to load a web page. Pages should now load normally without the "a problem repeatedly occurred" error.</div>
+        <div class="verify-block">
+          <h4>✓ Expected Result</h4>
+          <p style="font-size:13.5px;color:#1a4a25;line-height:1.6;">Safari 18.x loads web pages successfully. JavaScript executes without crashing. No new WebContent crash reports appear in <code class="code-inline">~/Library/Logs/DiagnosticReports/</code> after browsing.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 06 Reverse -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">06</div>
+      <div class="section-title">Reversing the JIT Disable (If Needed)</div>
+    </div>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:14px;">If a future OCLP or RestrictEvents update fully resolves the issue without the JIT disable workaround, remove it with these two commands, then reboot:</p>
+    <div class="code-block">sudo launchctl unload /Library/LaunchDaemons/com.user.jsc-nojit.plist
+sudo rm /Library/LaunchDaemons/com.user.jsc-nojit.plist</div>
+    <p style="font-size:14px;color:var(--text-muted);margin-top:12px;">The RestrictEvents kext and revpatch boot argument can remain in place — they are beneficial regardless.</p>
+  </div>
+
+  <hr class="divider">
+
+  <!-- 07 Pitfalls -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">07</div>
+      <div class="section-title">Possible Pitfalls</div>
+    </div>
+    <ul class="pitfall-list">
+      <li>
+        <strong>Wrong RestrictEvents version installed</strong>
+        Versions 1.1.5 and 1.1.6 do not contain the JSC patch. Always verify the installed version after copying. The correct build is specifically the March 19 2026 GitHub Actions artifact titled "Add JavaScriptCore patches for pre-AVX CPUs."
+      </li>
+      <li>
+        <strong>Duplicate revpatch entry in boot-args</strong>
+        If your boot-args already contain a revpatch entry (such as <code class="code-inline">revpatch=auto</code> or <code class="code-inline">revpatch=sbvmm</code>), do not add a second one — replace the existing entry with <code class="code-inline">revpatch=sbvmm,jsc</code>. Two revpatch entries will cause conflicts and may prevent the JSC patch from activating correctly.
+      </li>
+      <li>
+        <strong>Safari and WebKit version mismatch</strong>
+        A Safari standalone .pkg installer updates the Safari app bundle but not the system WebKit frameworks, which are only updated via full macOS point releases. If Safari is significantly ahead of the system WebKit version, additional instability may occur even after applying this fix.
+      </li>
+      <li>
+        <strong>OCLP root patches not re-run after a Safari or macOS update</strong>
+        Any macOS or Safari update may overwrite system components that OCLP has patched. Always re-run OCLP Post-Install Root Patches immediately after any system update, before opening Safari or other patched applications.
+      </li>
+      <li>
+        <strong>GitHub login required for nightly artifact download</strong>
+        GitHub requires a free account login to download Actions artifacts. If this is not possible, use the Dortania builds mirror as an alternative source.
+      </li>
+      <li>
+        <strong>TextEdit saving in Rich Text format</strong>
+        If TextEdit is not switched to Plain Text mode before saving the LaunchDaemon plist, it will save as .rtf with formatting markup, rendering the file invalid. Always verify Format → Make Plain Text before pasting or saving.
+      </li>
+    </ul>
+  </div>
+
+  <hr class="divider">
+
+  <!-- 08 OCLP Recommendations -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">08</div>
+      <div class="section-title">Recommendations for the OCLP Development Team</div>
+    </div>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:18px;line-height:1.7;">The following improvements would prevent this class of issue from affecting Mac Pro 4,1 / 5,1 users — including 4,1 systems running 5,1 firmware — in future OCLP releases, bringing the Safari 18.x fix within the standard OCLP patching workflow without requiring manual intervention.</p>
+    <ul class="rec-list">
+      <li>
+        <strong>Bundle RestrictEvents 1.1.7 or later in future OCLP releases</strong>
+        The JavaScriptCore patch for pre-AVX CPUs is committed to RestrictEvents master as of March 19 2026. The next OCLP release should bundle this version at minimum, replacing the currently included 1.1.5. This is the single most impactful change and would resolve the issue for most affected Mac Pro 4,1 / 5,1 users automatically.
+      </li>
+      <li>
+        <strong>Automatically set revpatch=sbvmm,jsc for pre-AVX hardware during EFI build</strong>
+        OCLP already detects the Mac Pro 4,1 / 5,1 hardware class and knows it lacks AVX support via hardware probing. The EFI build process should automatically include <code class="code-inline">jsc</code> in the revpatch boot argument for these machines, rather than relying on users to add it manually.
+      </li>
+      <li>
+        <strong>Add a pre-AVX CPU detection check during post-install root patching</strong>
+        During the root patch process, OCLP could detect the absence of AVX CPU flags and automatically install the JIT disable LaunchDaemon as part of the patch set — similar to how it already installs other compatibility plists. This would make the fix entirely automatic for affected Mac Pro 4,1 / 5,1 hardware.
+      </li>
+      <li>
+        <strong>Add a compatibility warning when Safari 18.2+ is detected on pre-AVX hardware</strong>
+        OCLP's post-install patcher could check the installed Safari version against CPU capabilities and alert the user if a known-incompatible version is detected, with guidance on applying the fix. This would surface the issue immediately on any Mac Pro 4,1 / 5,1 system, rather than leaving users to discover it through unexplained browser failure.
+      </li>
+      <li>
+        <strong>Document the Safari 18.x / AVX incompatibility in release notes</strong>
+        Until an automatic fix is in place, the OCLP changelog and documentation for releases targeting Mac Pro 4,1 / 5,1 systems should explicitly note the Safari 18.2+ AVX incompatibility and link to a manual fix procedure, preventing users from spending significant time diagnosing an already-understood issue.
+      </li>
+    </ul>
+
+    <div class="callout callout-success" style="margin-top:22px;">
+      <div class="callout-label">Community Note</div>
+      This guide was researched and authored by <strong>ptrix</strong>, March 2026, with diagnostic assistance from Claude.ai (Anthropic). The fix is confirmed working on a Mac Pro 4,1 (running 5,1 firmware) / 5,1 system running macOS Ventura 13.7.8 via OCLP 2.4.1. Community members who verify this fix on Mac Pro 4,1 / 5,1 systems — both native 5,1 hardware and 4,1 systems running the 5,1 firmware upgrade — are encouraged to submit their results to the OCLP GitHub issue tracker at <strong>https://github.com/dortania/OpenCore-Legacy-Patcher/issues</strong> to help the development team prioritize an official solution. Wider community testing and collaboration are welcomed and needed.
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <p>Safari 18.x Fix Guide — Mac Pro 4,1 / 5,1 — OCLP Ventura — ptrix — March 2026</p>
+  <p>RestrictEvents: <a href="https://github.com/acidanthera/RestrictEvents">github.com/acidanthera/RestrictEvents</a> &nbsp;·&nbsp; OCLP: <a href="https://github.com/dortania/OpenCore-Legacy-Patcher">github.com/dortania/OpenCore-Legacy-Patcher</a></p>
+</footer>
+
+</body>
+</html>
